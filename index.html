@@ -151,7 +151,7 @@ function ir(t){cancelarContagem?.();if(tela.v==='karaoke'&&t.v&&t.v!=='karaoke')
 
 const CHAVE_R=CHAVE+'.rascunho';
 function guardarRascunho(){try{tela.v==='editar'?localStorage.setItem(CHAVE_R,JSON.stringify(tela)):localStorage.removeItem(CHAVE_R)}catch(e){}}
-function desenhar(){if(dica.alvo)fecharDica();guardarRascunho();({login,campo,karaoke,colar,inicio,cifra,editar,repertorio,backup})[tela.v]()}
+function desenhar(){if(comNuvem&&!sessao)tela={v:'login'};if(dica.alvo)fecharDica();guardarRascunho();({login,campo,karaoke,colar,inicio,cifra,editar,repertorio,backup})[tela.v]()}
 function quadro(topo,meio,pe){app.innerHTML=`<header>${topo}</header><main id="meio">${meio}</main>${pe?`<footer>${pe}</footer>`:''}`}
 const aviso=()=>semArmazenamento?'<p class="aviso">Este navegador não está salvando os dados. Faça um backup antes de fechar.</p>':'';
 
@@ -769,7 +769,7 @@ function login(){
  :`<form id="formLogin" style="max-width:360px;margin:0 auto"><label for="email">E-mail</label><input type="email" id="email" autocomplete="email" required style="width:100%">
   <label for="senha">Senha (mínimo 6 caracteres)</label><input type="password" id="senha" autocomplete="current-password" minlength="6" required style="width:100%">
   <p class="aviso" id="erroLogin" role="status"></p>
-  <div class="acoes"><button class="pri" type="submit">Entrar</button><button type="button" data-a="criarConta">Criar conta</button><button type="button" data-a="voltarInicio">Usar sem conta</button></div></form>`)}
+  <div class="acoes"><button class="pri" type="submit">Entrar</button><button type="button" data-a="criarConta">Criar conta</button></div></form>`)}
 async function autenticar(criar){
  const f=$('formLogin'),erro=$('erroLogin');if(!f.reportValidity())return;
  erro.textContent='Aguarde…';
