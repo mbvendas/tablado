@@ -151,7 +151,7 @@ function ir(t){cancelarContagem?.();if(tela.v==='karaoke'&&t.v&&t.v!=='karaoke')
 
 const CHAVE_R=CHAVE+'.rascunho';
 function guardarRascunho(){try{tela.v==='editar'?localStorage.setItem(CHAVE_R,JSON.stringify(tela)):localStorage.removeItem(CHAVE_R)}catch(e){}}
-function desenhar(){if(comNuvem&&!sessao)tela={v:'login'};if(dica.alvo)fecharDica();guardarRascunho();({login,campo,karaoke,colar,inicio,cifra,editar,repertorio,backup})[tela.v]()}
+function desenhar(){if(comNuvem&&!sessao)tela={...tela,v:'login'};if(dica.alvo)fecharDica();guardarRascunho();({login,campo,karaoke,colar,inicio,cifra,editar,repertorio,backup})[tela.v]()}
 function quadro(topo,meio,pe){app.innerHTML=`<header>${topo}</header><main id="meio">${meio}</main>${pe?`<footer>${pe}</footer>`:''}`}
 const aviso=()=>semArmazenamento?'<p class="aviso">Este navegador não está salvando os dados. Faça um backup antes de fechar.</p>':'';
 
@@ -162,6 +162,7 @@ function itensMusicas(){const q=tela.busca.toLowerCase();return dados.songs.filt
 function filtros(){const sei=dados.songs.filter(s=>s.aprendida).length,f=tela.filtro||'';
  return `<div class="abas" id="filtros" style="margin-top:10px">${[['',`Todas (${dados.songs.length})`],['sei',`Já sei (${sei})`],['falta',`Aprendendo (${dados.songs.length-sei})`]].map(([v,n])=>`<button class="${f===v?'pri':''}" aria-pressed="${f===v}" data-a="filtro" data-id="${v}">${n}</button>`).join('')}</div>`}
 function inicio(){
+ tela.busca=tela.busca||'';tela.aba=tela.aba||'musicas';
  const m=tela.aba==='musicas';
  quadro(`<h1>Tablado</h1>${comNuvem?`<button data-a="conta">${sessao?'Conta':'Entrar'}</button>`:''}<button data-a="backup">Backup</button>
  <div class="abas"><button class="${m?'pri':''}" data-a="aba" data-id="musicas">Músicas</button><button class="${tela.aba==='listas'?'pri':''}" data-a="aba" data-id="listas">Repertórios</button><button class="${tela.aba==='dic'?'pri':''}" data-a="aba" data-id="dic">Acordes</button></div>`,
@@ -201,7 +202,7 @@ function cifra(){
  barraSecoes();
 }
 let podeImportar=false;
-if(location.protocol.startsWith('http'))fetch('/api/ping').then(r=>r.json()).then(d=>{podeImportar=d.importar===true;if(podeImportar&&tela.v==='editar')desenhar()}).catch(()=>{});
+if(location.protocol.startsWith('http')&&!location.hostname.endsWith('github.io'))fetch('/api/ping').then(r=>r.json()).then(d=>{podeImportar=d.importar===true;if(podeImportar&&tela.v==='editar')desenhar()}).catch(()=>{});
 async function importar(){
  const b=$('importar'),estado=$('estado'),rascunho=tela.rascunho;
  if(rascunho.texto.trim()){estado.textContent='Para importar, apague antes o texto da cifra, para não perder o que já está lá.';return}
