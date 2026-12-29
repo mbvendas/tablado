@@ -99,6 +99,16 @@ body{display:flex;flex-direction:column}#app{flex:1;min-height:0;height:auto!imp
 @media (min-width:900px){.kar.foco .passo.agora{transform:scale(var(--escala,1.25))}}
 @media (prefers-reduced-motion:reduce){.kar.foco .passo.agora{transform:none}}
 .kar .passo.agora{background:none}
+.so-cel{display:none}
+@media (max-width:699px){
+ .so-cel{display:inline-flex}
+ body:not(.ver-secoes) #secoes{display:none}
+ body:not(.ver-opcoes) #peK .extra{display:none}
+ #prog{min-width:60px}
+ .cifra.kar[style]{font-size:calc(var(--f) * 1.45)}
+ .kar .passo{padding:4px 2px}
+ #app:has(.kar)>main{padding-left:4px;padding-right:4px}
+}
 </style>
 </head>
 <body>
@@ -208,7 +218,7 @@ function cifra(){
  if(dica.alvo)fecharDica();
  const s=musica(tela.id),p=pref(s.id),l=tela.lista&&lista(tela.lista),i=tela.pos;
  const palco=document.body.classList.contains('palco');
- quadro(`<button data-a="sair">‹</button><h1>${esc(s.titulo)}<small>${l?`${tela.treino?'Treino · ':''}${i+1} de ${l.ids.length} · ${esc(l.nome)}`:esc(s.artista||'')}${s.tom?` · tom ${esc(transpor(s.tom,p.tom))}`:''}${p.capo?` · capo na casa ${p.capo}`:''}</small></h1>
+ quadro(`<button data-a="sair">‹</button><button class="so-cel" data-a="verSecoes" aria-label="Mostrar ou ocultar as seções">☰</button><h1>${esc(s.titulo)}<small>${l?`${tela.treino?'Treino · ':''}${i+1} de ${l.ids.length} · ${esc(l.nome)}`:esc(s.artista||'')}${s.tom?` · tom ${esc(transpor(s.tom,p.tom))}`:''}${p.capo?` · capo na casa ${p.capo}`:''}</small></h1>
  <button data-a="palco">${palco?'Sair do palco':'Modo palco'}</button><button class="some" data-a="editar">Editar</button>`,
  (palco?'':`<div class="topo barra"><button data-a="graus" aria-pressed="${!!dados.graus}">${dados.graus?'Ver acordes':'Ver graus'}</button><button data-a="campo">Campo harmônico</button><button data-a="karaoke">Karaokê</button><button class="${s.aprendida?'pri':''}" aria-pressed="${!!s.aprendida}" data-a="aprendi" data-id="${esc(s.id)}">${s.aprendida?'✓ Já sei tocar':'Marcar como aprendida'}</button>${temSimples(s)&&!versaoLista()?`<button class="${p.simples?'pri':''}" aria-pressed="${!!p.simples}" data-a="versao">${p.simples?'Simplificada':'Completa'}</button>`:''}<button data-a="formas">${dados.semFaixa?'Mostrar':'Ocultar'} formas</button></div>`)+(dados.graus?`<p class="aviso">Graus no tom de ${nomeTom(tomNaTela(s,p.tom-p.capo).tom)}${tomNaTela(s,p.tom-p.capo).estimado?' (estimado; ajuste em Campo harmônico)':''}.</p>`:'')+(dados.semFaixa||palco?'':faixaAcordes(textoAtivo(s),p.tom-p.capo))+`<div class="cifra" style="--f:${p.fonte}px">${render(textoAtivo(s),p.tom-p.capo,dados.graus?tomNaTela(s,p.tom-p.capo).tom:null)}</div>`,
  `${[['Tom','tom',(p.tom>0?'+':'')+p.tom],['Capo','capo',p.capo],['Letra','fonte',p.fonte],['Vel.','vel',p.vel]].map(([n,k,v])=>`<div class="grupo some">${n}<button data-a="menos" data-id="${k}" aria-label="Diminuir ${n}">−</button><b>${v}</b><button data-a="mais" data-id="${k}" aria-label="Aumentar ${n}">+</button></div>`).join('')}
@@ -505,6 +515,13 @@ const usaSimples=s=>temSimples(s)&&(versaoLista()?versaoLista()==='simples':!!pr
 const textoAtivo=s=>usaSimples(s)?s.simples:s.texto;
 const temposDe=s=>{const g=usaSimples(s)?s.sincS:s.sinc;return g&&g.texto===textoAtivo(s)?g.t:null};
 const tempoK=()=>K.yt?K.yt.getCurrentTime()||0:K.audio?K.audio.currentTime:K.base+(K.tocando?(performance.now()-K.desde)/1000:0);
+function ajustarK(){
+ if(tela.v!=='karaoke')return;
+ const largura=$('meio').clientWidth-14;
+ app.querySelectorAll('.passo').forEach(el=>{el.style.fontSize='';if(innerWidth<700&&el.offsetWidth>largura)el.style.fontSize=(largura/el.offsetWidth).toFixed(3)+'em'});
+ K.atual=null;atualizarK()}
+addEventListener('resize',ajustarK);
+document.fonts?.ready.then(ajustarK);
 const releituras=()=>[150,500,1200].forEach(ms=>setTimeout(atualizarK,ms));
 function irTempo(t){t=Math.max(0,t);if(K.yt){const e=K.yt.getPlayerState();if(e!==-1&&e!==5){K.yt.seekTo(t,true);if(!K.tocando)K.yt.pauseVideo();releituras()}}else if(K.audio)K.audio.currentTime=t;else{K.base=t;K.desde=performance.now()}atualizarK()}
 function tocarK(){
@@ -541,7 +558,7 @@ function marcar(){
 function botoesK(){
  const s=musica(tela.id),tem=temposDe(s);
  $('peK').innerHTML=K.marcas?`<b id="relogio"></b><button data-a="kCancelar">Cancelar</button><button class="pri" data-a="kMarcar">${K.tocando?'Próximo trecho':K.yt?'Tocar e começar a marcar':'Começar junto com a música'}</button>`
- :K.yt?`<button class="pri" data-a="kTocar">${K.tocando?'❚❚ Pausar':'▶ Tocar'}</button><input type="range" id="prog" min="0" step="0.1" value="0" aria-label="Progresso da música"><b id="relogio"></b><button data-a="kSinc">${tem?'Refazer':'Sincronizar'}</button><button data-a="kEfeito" aria-pressed="${!dados.semEfeito}">Efeito ${dados.semEfeito?'desligado':'ligado'}</button><button data-a="kVideo">${K.verVideo?'Ocultar vídeo':'Ver vídeo'}</button>`
+ :K.yt?`<button class="pri" data-a="kTocar">${K.tocando?'❚❚ Pausar':'▶ Tocar'}</button><input type="range" id="prog" min="0" step="0.1" value="0" aria-label="Progresso da música"><b id="relogio"></b><button class="${tem?'extra':''}" data-a="kSinc">${tem?'Refazer':'Sincronizar'}</button><button class="extra" data-a="kEfeito" aria-pressed="${!dados.semEfeito}">Efeito ${dados.semEfeito?'desligado':'ligado'}</button><button class="extra" data-a="kVideo">${K.verVideo?'Ocultar vídeo':'Ver vídeo'}</button><button class="so-cel" data-a="verOpcoes" aria-label="Mais opções">⋯</button>`
  :`<b id="relogio"></b><button data-a="kInicio">Do começo</button>${tem?`<button data-a="kMenos" aria-label="Voltar um segundo">−1s</button><button class="pri" data-a="kTocar">${K.tocando?'Pausar':'Tocar'}</button><button data-a="kMais" aria-label="Avançar um segundo">+1s</button>`:''}<button class="${tem?'':'pri'}" data-a="kSinc">${tem?'Refazer':'Sincronizar'}</button>`;
  K.atual=null;atualizarK()}
 function karaoke(){
@@ -550,12 +567,12 @@ function karaoke(){
  let n=0;
  const corpo=trechos(textoAtivo(s)).map(x=>x.secao?render(x.secao,0):`<div class="passo" data-p="${n++}">${render(x.linhas.join('\n'),p.tom-p.capo)}</div>`).join('');
  const busca='https://music.youtube.com/search?q='+encodeURIComponent([s.titulo,s.artista].filter(Boolean).join(' '));
- quadro(`<button data-a="kSair">‹</button><h1>${esc(s.titulo)}<small>Karaokê</small></h1>`,
+ quadro(`<button data-a="kSair">‹</button><button class="so-cel" data-a="verSecoes" aria-label="Mostrar ou ocultar as seções">☰</button><h1>${esc(s.titulo)}<small>Karaokê</small></h1>`,
  `<div class="acoes" style="margin:0 0 8px"><a class="btn" href="${esc(busca)}" target="_blank" rel="noopener">Abrir no YouTube Music</a><label class="btn" style="margin:0;color:var(--ink);font-size:1rem">${K.audio?'Trocar áudio':'Usar arquivo de áudio'}<input type="file" id="audio" accept="audio/*" hidden></label></div>
  ${podeYT?`<label for="linkyt" style="margin-top:0">Link da música no YouTube Music</label><div class="acoes" style="margin:0 0 8px;flex-wrap:nowrap"><input type="text" id="linkyt" inputmode="url" value="${s.video?'https://music.youtube.com/watch?v='+esc(s.video):''}"><button data-a="usarVideo">Usar</button></div>`:''}
  <p class="aviso" id="estadoK" role="status">${K.marcas?'Toque em Próximo trecho quando cada trecho começar a ser cantado, inclusive o primeiro.':temposDe(s)?(K.audio||(podeYT&&s.video)?'Toque em Tocar. Se não ouvir nada, toque em Ver vídeo.':'Dê o play na música e toque em Tocar no mesmo instante. Use −1s e +1s para acertar.'):'Esta música ainda não tem sincronia. Toque em Sincronizar e marque os trechos ouvindo a música uma vez.'}</p>
  <div class="cifra kar" style="--f:${p.fonte}px">${corpo}</div>`,'');
- document.querySelector('footer')?.remove();app.insertAdjacentHTML('beforeend','<footer id="peK"></footer>');barraSecoes();if(K.audio)K.audio.loop=L.rep&&L.sec===null;botoesK();montarPlayer()}
+ document.querySelector('footer')?.remove();app.insertAdjacentHTML('beforeend','<footer id="peK"></footer>');barraSecoes();if(K.audio)K.audio.loop=L.rep&&L.sec===null;botoesK();ajustarK();montarPlayer()}
 function fecharK(){pausarK?.();soltarPlayer();if(K.url){URL.revokeObjectURL(K.url)}K={id:null}}
 Object.assign(acoes,{
  karaoke:()=>ir({v:'karaoke'}),
@@ -723,7 +740,7 @@ function usarVideo(){
  // a sincronia vale para uma gravação: trocar de vídeo apaga a anterior
  if(s.video&&s.video!==id){delete s.sinc;delete s.sincS}
  s.video=id;salvar();K.audio=null;K.base=0;K.marcas=null;karaoke()}
-Object.assign(acoes,{kEfeito:()=>{dados.semEfeito=!dados.semEfeito;salvar();botoesK()},usarVideo,kVideo:()=>{K.verVideo=!K.verVideo;$('tocador').classList.toggle('oculto',!K.verVideo);botoesK()}});
+Object.assign(acoes,{verSecoes:()=>{document.body.classList.toggle('ver-secoes');ajustarK()},verOpcoes:()=>document.body.classList.toggle('ver-opcoes'),kEfeito:()=>{dados.semEfeito=!dados.semEfeito;salvar();botoesK()},usarVideo,kVideo:()=>{K.verVideo=!K.verVideo;$('tocador').classList.toggle('oculto',!K.verVideo);botoesK()}});
 // arrastar a barra leva a música e a cifra para o ponto escolhido
 app.addEventListener('input',e=>{if(e.target.id!=='prog'||!K.yt)return;K.arrastando=true;const t=+e.target.value;K.yt.seekTo(t,true);if(!K.tocando)K.yt.pauseVideo();K.atual=null});
 app.addEventListener('change',e=>{if(e.target.id!=='prog')return;K.arrastando=false;K.atual=null;releituras()});
