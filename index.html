@@ -151,7 +151,7 @@ function ir(t){cancelarContagem?.();if(tela.v==='karaoke'&&t.v&&t.v!=='karaoke')
 
 const CHAVE_R=CHAVE+'.rascunho';
 function guardarRascunho(){try{tela.v==='editar'?localStorage.setItem(CHAVE_R,JSON.stringify(tela)):localStorage.removeItem(CHAVE_R)}catch(e){}}
-function desenhar(){if(dica.alvo)fecharDica();guardarRascunho();({campo,karaoke,colar,inicio,cifra,editar,repertorio,backup})[tela.v]()}
+function desenhar(){if(dica.alvo)fecharDica();guardarRascunho();({login,campo,karaoke,colar,inicio,cifra,editar,repertorio,backup})[tela.v]()}
 function quadro(topo,meio,pe){app.innerHTML=`<header>${topo}</header><main id="meio">${meio}</main>${pe?`<footer>${pe}</footer>`:''}`}
 const aviso=()=>semArmazenamento?'<p class="aviso">Este navegador não está salvando os dados. Faça um backup antes de fechar.</p>':'';
 
@@ -163,7 +163,7 @@ function filtros(){const sei=dados.songs.filter(s=>s.aprendida).length,f=tela.fi
  return `<div class="abas" id="filtros" style="margin-top:10px">${[['',`Todas (${dados.songs.length})`],['sei',`Já sei (${sei})`],['falta',`Aprendendo (${dados.songs.length-sei})`]].map(([v,n])=>`<button class="${f===v?'pri':''}" aria-pressed="${f===v}" data-a="filtro" data-id="${v}">${n}</button>`).join('')}</div>`}
 function inicio(){
  const m=tela.aba==='musicas';
- quadro(`<h1>Tablado</h1><button data-a="backup">Backup</button>
+ quadro(`<h1>Tablado</h1>${comNuvem?`<button data-a="conta">${sessao?'Conta':'Entrar'}</button>`:''}<button data-a="backup">Backup</button>
  <div class="abas"><button class="${m?'pri':''}" data-a="aba" data-id="musicas">Músicas</button><button class="${tela.aba==='listas'?'pri':''}" data-a="aba" data-id="listas">Repertórios</button><button class="${tela.aba==='dic'?'pri':''}" data-a="aba" data-id="dic">Acordes</button></div>`,
  aviso()+(tela.aba==='dic'?dicionario():m?`<input type="text" id="busca" placeholder="Buscar por música ou artista" aria-label="Buscar" value="${esc(tela.busca)}">
  ${filtros()}
@@ -228,7 +228,7 @@ function editar(){
 
 function backup(){
  quadro(`<button data-a="voltarInicio">‹ Voltar</button><h1>Backup</h1>`,
- `<p class="aviso">Os dados ficam só neste aparelho. Copie o texto e guarde. Para levar a outro aparelho, cole lá e toque em Restaurar, o que substitui o que houver nele.</p>
+ `<p class="aviso">Os dados ficam neste aparelho e, se você entrar na sua conta, também na nuvem. Copie o texto e guarde. Para levar a outro aparelho, cole lá e toque em Restaurar, o que substitui o que houver nele.</p>
  <textarea id="bk" aria-label="Texto do backup">${esc(JSON.stringify(dados))}</textarea><p class="aviso" id="msg"></p>
  <div class="acoes"><button class="pri" data-a="copiar">Copiar</button><button data-a="restaurar">Restaurar do texto</button></div>`);
 }
@@ -696,6 +696,100 @@ function usarVideo(){
  s.video=id;salvar();K.audio=null;K.base=0;K.marcas=null;karaoke()}
 Object.assign(acoes,{usarVideo});
 
+// Contas e sincronização (Supabase). A chave "anon"/"publishable" é pública; quem protege os dados são as regras de supabase.sql
+const NUVEM=Object.assign({url:'',chave:''},window.NUVEM_TESTE);
+const comNuvem=!!(NUVEM.url&&NUVEM.chave)&&location.protocol.startsWith('http');
+const CHAVE_S=CHAVE+'.sessao';
+let sessao=null,estadoNuvem='',fila,sincronizando=null,pendente=false;
+try{sessao=JSON.parse(localStorage.getItem(CHAVE_S))}catch(e){}
+const guardarSessao=s=>{sessao=s;try{s?localStorage.setItem(CHAVE_S,JSON.stringify(s)):localStorage.removeItem(CHAVE_S)}catch(e){}};
+
+// cada música e repertório recebe a data da última mudança, para juntar aparelhos sem perder nada
+const PADRAO=JSON.stringify({tom:0,capo:0,fonte:15,vel:3});
+function assinaturas(d){const out=new Map();
+ for(const s of d.songs){const{m,...r}=s,p=d.prefs[s.id];out.set(s.id,JSON.stringify([r,p&&JSON.stringify(p)!==PADRAO?p:null]))}
+ for(const l of d.listas){const{m,...r}=l;out.set(l.id,JSON.stringify(r))}
+ return out}
+const gerais=d=>JSON.stringify([d.instrumento,d.graus,d.semFaixa,d.contagem,d.raiz]);
+let antes=assinaturas(dados),antesGerais=gerais(dados);
+function carimbar(){const agora=Date.now(),depois=assinaturas(dados);dados.apagados=dados.apagados||{};
+ for(const x of [...dados.songs,...dados.listas])if(antes.get(x.id)!==depois.get(x.id))x.m=agora;
+ for(const id of antes.keys())if(!depois.has(id))dados.apagados[id]=agora;
+ if(gerais(dados)!==antesGerais)dados.m=agora;
+ antes=depois;antesGerais=gerais(dados)}
+function juntar(a,b){
+ const apagados={...a.apagados};for(const[id,t]of Object.entries(b.apagados||{}))apagados[id]=Math.max(t,apagados[id]||0);
+ const unir=(x,y)=>{const m=new Map();for(const[itens,d]of[[x,a],[y,b]])for(const it of itens){const atual=m.get(it.id);if(!atual||(it.m||0)>(atual.it.m||0))m.set(it.id,{it,d})}
+  return[...m.values()].filter(v=>!(apagados[v.it.id]>=(v.it.m||0)))};
+ const songs=unir(a.songs,b.songs),listas=unir(a.listas,b.listas),prefs={};
+ for(const{it,d}of songs)if(d.prefs?.[it.id])prefs[it.id]=d.prefs[it.id];
+ const g=(b.m||0)>(a.m||0)?b:a,ids=new Set(songs.map(v=>v.it.id));
+ return{...g,songs:songs.map(v=>v.it),listas:listas.map(v=>({...v.it,ids:v.it.ids.filter(id=>ids.has(id))})),prefs,apagados}}
+
+async function pedir(caminho,{corpo,token,metodo,prefer}={}){
+ const r=await fetch(NUVEM.url+caminho,{method:metodo||(corpo?'POST':'GET'),body:corpo&&JSON.stringify(corpo),
+  headers:{apikey:NUVEM.chave,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(prefer?{Prefer:prefer}:{})}});
+ const t=await r.text(),j=t?JSON.parse(t):null;
+ if(!r.ok){const e=new Error(j?.msg||j?.error_description||j?.message||'Erro '+r.status);e.status=r.status;throw e}
+ return j}
+const novaSessao=j=>({token:j.access_token,renovar:j.refresh_token,expira:Date.now()+(j.expires_in-60)*1000,id:j.user.id,email:j.user.email});
+async function tokenValido(){
+ if(Date.now()<sessao.expira)return sessao.token;
+ try{guardarSessao(novaSessao(await pedir('/auth/v1/token?grant_type=refresh_token',{corpo:{refresh_token:sessao.renovar}})))}
+ catch(e){if(e.status===400||e.status===401){guardarSessao(null);ir({v:'login'})}throw e}
+ return sessao.token}
+function mostrarEstado(t){estadoNuvem=t;const el=$('estadoNuvem');if(el)el.textContent=t}
+function sincronizar(){
+ if(!comNuvem||!sessao)return Promise.resolve(false);
+ if(sincronizando){pendente=true;return sincronizando}
+ mostrarEstado('Sincronizando…');
+ return sincronizando=(async()=>{try{
+  const token=await tokenValido(),linhas=await pedir('/rest/v1/tablado?select=dados&user_id=eq.'+sessao.id,{token}),remoto=linhas[0]?.dados;
+  if(!sessao)return false;
+  // dados de outra conta neste aparelho não se misturam com os desta
+  const meu=!dados.dono||dados.dono===sessao.id;
+  const novo=!remoto?(meu?dados:structuredClone({songs:[],listas:[],prefs:{}})):meu?juntar(dados,remoto):remoto;
+  const mudou=JSON.stringify(novo)!==JSON.stringify(dados);
+  novo.dono=sessao.id;dados=novo;antes=assinaturas(dados);antesGerais=gerais(dados);guardarLocal();
+  await pedir('/rest/v1/tablado?on_conflict=user_id',{token,corpo:{user_id:sessao.id,dados,atualizado:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});
+  mostrarEstado('Sincronizado');
+  if(mudou&&['inicio','repertorio'].includes(tela.v)&&!document.activeElement?.matches('input,textarea,select')){
+   if(tela.v==='repertorio'&&!lista(tela.lista))ir({v:'inicio',lista:null});else desenhar()}
+  return true
+ }catch(e){mostrarEstado(navigator.onLine?'Não sincronizou: '+e.message:'Sem internet. Salvo neste aparelho.');return false}
+ finally{sincronizando=null;if(pendente){pendente=false;agendar()}}})()}
+function agendar(){clearTimeout(fila);if(comNuvem&&sessao)fila=setTimeout(sincronizar,1500)}
+const guardarLocal=salvar;
+salvar=function(){carimbar();guardarLocal();agendar()};
+
+function login(){
+ quadro(`<h1>Tablado</h1>`,
+ sessao?`<p>Conectado como <b>${esc(sessao.email)}</b></p><p class="aviso" id="estadoNuvem" role="status">${esc(estadoNuvem)}</p>
+  <div class="acoes"><button class="pri" data-a="voltarInicio">Voltar</button><button data-a="sincronizarJa">Sincronizar agora</button><button data-a="sairConta">Sair da conta</button></div>`
+ :`<form id="formLogin" style="max-width:360px;margin:0 auto"><label for="email">E-mail</label><input type="email" id="email" autocomplete="email" required style="width:100%">
+  <label for="senha">Senha (mínimo 6 caracteres)</label><input type="password" id="senha" autocomplete="current-password" minlength="6" required style="width:100%">
+  <p class="aviso" id="erroLogin" role="status"></p>
+  <div class="acoes"><button class="pri" type="submit">Entrar</button><button type="button" data-a="criarConta">Criar conta</button><button type="button" data-a="voltarInicio">Usar sem conta</button></div></form>`)}
+async function autenticar(criar){
+ const f=$('formLogin'),erro=$('erroLogin');if(!f.reportValidity())return;
+ erro.textContent='Aguarde…';
+ const corpo={email:$('email').value.trim(),password:$('senha').value};
+ try{const j=await pedir(criar?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{corpo});
+  if(!j.access_token){erro.textContent='Conta criada. Abra o e-mail de confirmação que enviamos e depois toque em Entrar.';return}
+  guardarSessao(novaSessao(j));ir({v:'inicio',lista:null});sincronizar()}
+ catch(e){erro.textContent={'Invalid login credentials':'E-mail ou senha incorretos.','Email not confirmed':'Confirme o e-mail antes de entrar.','User already registered':'Já existe conta com esse e-mail. Toque em Entrar.','Signups not allowed for this instance':'Não há novos cadastros. Peça acesso ao responsável.'}[e.message]||(navigator.onLine?e.message:'Sem internet.')}}
+async function sairConta(){
+ mostrarEstado('Enviando as últimas mudanças…');
+ await sincronizando;
+ if(!await sincronizar()){mostrarEstado('Não deu para enviar as mudanças. Conecte à internet antes de sair, para não perder nada.');return}
+ pedir('/auth/v1/logout?scope=local',{metodo:'POST',token:sessao.token}).catch(()=>{});
+ guardarSessao(null);clearTimeout(fila);
+ dados={songs:[],listas:[],prefs:{}};antes=assinaturas(dados);antesGerais=gerais(dados);guardarLocal();ir({v:'login',lista:null})}
+Object.assign(acoes,{conta:()=>ir({v:'login'}),criarConta:()=>autenticar(true),sincronizarJa:sincronizar,sairConta});
+app.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='formLogin')autenticar(false)});
+addEventListener('online',agendar);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')agendar()});
+
 // Pedal Bluetooth: os pedais de virar página enviam setas, PageUp/PageDown ou espaço
 addEventListener('keydown',e=>{
  if(e.key==='Escape')return fecharDica();
@@ -717,6 +811,7 @@ const iniciar=t=>{if(t)t.treino=false;
  if(!t?.v)try{t=JSON.parse(localStorage.getItem(CHAVE_R))}catch(e){}
  if(t&&t.v&&((t.v!=='cifra'||musica(t.id))&&(t.v!=='repertorio'||lista(t.lista))))tela=t;desenhar()};
 window.claude?.hot?.ready?window.claude.hot.ready(iniciar):iniciar(window.claude?.hot?.data);
+if(comNuvem){if(!sessao&&tela.v==='inicio')ir({v:'login'});else sincronizar()}
 </script>
 </body>
 </html>
