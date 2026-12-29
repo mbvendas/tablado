@@ -697,7 +697,7 @@ function usarVideo(){
 Object.assign(acoes,{usarVideo});
 
 // Contas e sincronização (Supabase). A chave "anon"/"publishable" é pública; quem protege os dados são as regras de supabase.sql
-const NUVEM=Object.assign({url:'',chave:''},window.NUVEM_TESTE);
+const NUVEM=Object.assign({url:'https://ogfeyztkjpptpyojfyot.supabase.co',chave:'sb_publishable_-JThCeXzG-wSpxNWEsxBQA_Eyllfz1r'},window.NUVEM_TESTE);
 const comNuvem=!!(NUVEM.url&&NUVEM.chave)&&location.protocol.startsWith('http');
 const CHAVE_S=CHAVE+'.sessao';
 let sessao=null,estadoNuvem='',fila,sincronizando=null,pendente=false;
