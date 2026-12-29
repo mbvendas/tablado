@@ -92,6 +92,12 @@ body{display:flex;flex-direction:column}#app{flex:1;min-height:0;height:auto!imp
 .kar.foco .sec{opacity:.5}
 @media (min-width:900px){.kar.foco .passo.agora{transform:scale(1.25);margin-top:1.1em;margin-bottom:1.1em}}
 @media (prefers-reduced-motion:reduce){.kar .passo{transition:none}.kar.foco .passo.agora{transform:none}}
+/* karaokê no meio da tela */
+.kar .passo{width:max-content;margin-inline:auto;padding:4px 14px;border-left:0;transform-origin:center}
+.kar .sec{text-align:center}.kar.foco{padding-top:30vh}
+.kar.foco .passo.agora{transform:scale(var(--escala,1.08))}
+@media (min-width:900px){.kar.foco .passo.agora{transform:scale(var(--escala,1.25))}}
+@media (prefers-reduced-motion:reduce){.kar.foco .passo.agora{transform:none}}
 </style>
 </head>
 <body>
@@ -521,7 +527,10 @@ function atualizarK(){
  app.querySelector('.kar')?.classList.toggle('foco',foco);
  app.querySelectorAll('.passo').forEach((el,i)=>{el.classList.toggle('agora',i===atual);el.classList.toggle('foi',i<atual);
   const d=i-atual;el.dataset.dist=!foco||!d?'':d===1?'prox':Math.abs(d)<=2?'perto':'longe'});
- app.querySelector('.passo.agora')?.scrollIntoView({block:'center',behavior:'smooth'})}
+ const el=app.querySelector('.passo.agora');if(!el)return;
+ const meio=$('meio'),cabe=(meio.clientWidth-24)/el.offsetWidth;
+ el.style.setProperty('--escala',Math.min(innerWidth>=900?1.25:1.08,cabe).toFixed(3));
+ meio.scrollTo({top:meio.scrollTop+el.getBoundingClientRect().top-meio.getBoundingClientRect().top-(meio.clientHeight-el.offsetHeight)/2,behavior:'smooth'})}
 function marcar(){
  if(!K.marcas)return;
  if(!K.tocando){tocarK();return botoesK()}
