@@ -82,7 +82,8 @@ footer button{min-height:36px;padding:4px 10px}footer .grupo{padding:1px 3px;gap
 @media (min-width:700px){#secoes{width:104px;padding:8px 6px}#secoes button{font-size:.85rem}main,#app:has(#secoes)>main{padding:12px 16px}.faixa .carta{flex-basis:118px}}
 .cifra[style]{font-size:var(--f)}@media (min-width:900px){.cifra[style]{font-size:calc(var(--f) * 1.35)}}
 body{display:flex;flex-direction:column}#app{flex:1;min-height:0;height:auto!important;width:100%}
-#tocador{flex:0 0 auto;width:100%;max-width:420px;margin:0 auto;height:210px;background:#000}#tocador[hidden]{display:none}#tocador iframe{width:100%;height:100%;border:0;display:block}
+#tocador{flex:0 0 auto;width:100%;max-width:420px;margin:0 auto;height:210px;background:#000}#tocador[hidden]{display:none}#tocador.oculto{position:fixed;left:-9999px;top:0;width:220px}
+#prog{flex:1;min-width:120px;accent-color:var(--accent);height:32px}#peK{flex-wrap:wrap}#tocador iframe{width:100%;height:100%;border:0;display:block}
 </style>
 </head>
 <body>
@@ -501,7 +502,9 @@ function pausarK(){if(!K.tocando)return;K.base=tempoK();K.tocando=false;K.audio?
 function atualizarK(){
  if(tela.v!=='karaoke')return;
  repetirK();
- const t=tempoK(),r=$('relogio');r.textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ const t=tempoK(),r=$('relogio');const mmss=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0'),dur=K.yt?.getDuration?.()||0,prog=$('prog');
+ r.textContent=mmss(t)+(dur?' / '+mmss(dur):'');
+ if(prog&&!K.arrastando){prog.max=dur||1;prog.value=t}
  const tempos=K.marcas||temposDe(musica(tela.id));
  let atual=-1;if(K.marcas)atual=K.marcas.length-1;else if(tempos)while(atual+1<tempos.length&&tempos[atual+1]<=t)atual++;
  if(atual===K.atual)return;K.atual=atual;
@@ -516,6 +519,7 @@ function marcar(){
 function botoesK(){
  const s=musica(tela.id),tem=temposDe(s);
  $('peK').innerHTML=K.marcas?`<b id="relogio"></b><button data-a="kCancelar">Cancelar</button><button class="pri" data-a="kMarcar">${K.tocando?'Próximo trecho':K.yt?'Tocar e começar a marcar':'Começar junto com a música'}</button>`
+ :K.yt?`<button class="pri" data-a="kTocar">${K.tocando?'❚❚ Pausar':'▶ Tocar'}</button><input type="range" id="prog" min="0" step="0.1" value="0" aria-label="Progresso da música"><b id="relogio"></b><button data-a="kSinc">${tem?'Refazer':'Sincronizar'}</button><button data-a="kVideo">${K.verVideo?'Ocultar vídeo':'Ver vídeo'}</button>`
  :`<b id="relogio"></b><button data-a="kInicio">Do começo</button>${tem?`<button data-a="kMenos" aria-label="Voltar um segundo">−1s</button><button class="pri" data-a="kTocar">${K.tocando?'Pausar':'Tocar'}</button><button data-a="kMais" aria-label="Avançar um segundo">+1s</button>`:''}<button class="${tem?'':'pri'}" data-a="kSinc">${tem?'Refazer':'Sincronizar'}</button>`;
  K.atual=null;atualizarK()}
 function karaoke(){
@@ -527,7 +531,7 @@ function karaoke(){
  quadro(`<button data-a="kSair">‹</button><h1>${esc(s.titulo)}<small>Karaokê</small></h1>`,
  `<div class="acoes" style="margin:0 0 8px"><a class="btn" href="${esc(busca)}" target="_blank" rel="noopener">Abrir no YouTube Music</a><label class="btn" style="margin:0;color:var(--ink);font-size:1rem">${K.audio?'Trocar áudio':'Usar arquivo de áudio'}<input type="file" id="audio" accept="audio/*" hidden></label></div>
  ${podeYT?`<label for="linkyt" style="margin-top:0">Link da música no YouTube Music</label><div class="acoes" style="margin:0 0 8px;flex-wrap:nowrap"><input type="text" id="linkyt" inputmode="url" value="${s.video?'https://music.youtube.com/watch?v='+esc(s.video):''}"><button data-a="usarVideo">Usar</button></div>`:''}
- <p class="aviso" id="estadoK" role="status">${K.marcas?'Toque em Próximo trecho quando cada trecho começar a ser cantado, inclusive o primeiro.':temposDe(s)?(K.audio||(podeYT&&s.video)?'Toque em Tocar.':'Dê o play na música e toque em Tocar no mesmo instante. Use −1s e +1s para acertar.'):'Esta música ainda não tem sincronia. Toque em Sincronizar e marque os trechos ouvindo a música uma vez.'}</p>
+ <p class="aviso" id="estadoK" role="status">${K.marcas?'Toque em Próximo trecho quando cada trecho começar a ser cantado, inclusive o primeiro.':temposDe(s)?(K.audio||(podeYT&&s.video)?'Toque em Tocar. Se não ouvir nada, toque em Ver vídeo.':'Dê o play na música e toque em Tocar no mesmo instante. Use −1s e +1s para acertar.'):'Esta música ainda não tem sincronia. Toque em Sincronizar e marque os trechos ouvindo a música uma vez.'}</p>
  <div class="cifra kar" style="--f:${p.fonte}px">${corpo}</div>`,'');
  document.querySelector('footer')?.remove();app.insertAdjacentHTML('beforeend','<footer id="peK"></footer>');barraSecoes();if(K.audio)K.audio.loop=L.rep&&L.sec===null;botoesK();montarPlayer()}
 function fecharK(){pausarK?.();soltarPlayer();if(K.url){URL.revokeObjectURL(K.url)}K={id:null}}
@@ -680,7 +684,7 @@ let player=null;
 function soltarPlayer(){player?.destroy?.();player=null;K.yt=null;const c=$('tocador');c.hidden=true;c.innerHTML='<div id="yt"></div>'}
 function montarPlayer(){
  const s=musica(tela.id);if(!podeYT||!s.video||K.audio)return;
- $('tocador').hidden=false;if(player)return;
+ $('tocador').hidden=false;$('tocador').classList.toggle('oculto',!K.verVideo);if(player)return;
  const meu=player=new YT.Player('yt',{videoId:s.video,playerVars:{playsinline:1,rel:0},events:{
   onReady:()=>{if(player!==meu)return;pausarK();K.yt=meu;K.base=0;botoesK()},
   onStateChange:e=>{if(player!==meu||tela.v!=='karaoke')return;
@@ -695,7 +699,10 @@ function usarVideo(){
  // a sincronia vale para uma gravação: trocar de vídeo apaga a anterior
  if(s.video&&s.video!==id){delete s.sinc;delete s.sincS}
  s.video=id;salvar();K.audio=null;K.base=0;K.marcas=null;karaoke()}
-Object.assign(acoes,{usarVideo});
+Object.assign(acoes,{usarVideo,kVideo:()=>{K.verVideo=!K.verVideo;$('tocador').classList.toggle('oculto',!K.verVideo);botoesK()}});
+// arrastar a barra leva a música e a cifra para o ponto escolhido
+app.addEventListener('input',e=>{if(e.target.id!=='prog'||!K.yt)return;K.arrastando=true;const t=+e.target.value;K.yt.seekTo(t,true);if(!K.tocando)K.yt.pauseVideo();K.atual=null});
+app.addEventListener('change',e=>{if(e.target.id!=='prog')return;K.arrastando=false;K.atual=null;setTimeout(atualizarK,150)});
 
 // Contas e sincronização (Supabase). A chave "anon"/"publishable" é pública; quem protege os dados são as regras de supabase.sql
 const NUVEM=Object.assign({url:'https://ogfeyztkjpptpyojfyot.supabase.co',chave:'sb_publishable_-JThCeXzG-wSpxNWEsxBQA_Eyllfz1r'},window.NUVEM_TESTE);
