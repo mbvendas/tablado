@@ -768,8 +768,8 @@ function login(){
   <div class="acoes"><button class="pri" data-a="voltarInicio">Voltar</button><button data-a="sincronizarJa">Sincronizar agora</button><button data-a="sairConta">Sair da conta</button></div>`
  :`<form id="formLogin" style="max-width:360px;margin:0 auto"><label for="email">E-mail</label><input type="email" id="email" autocomplete="email" required style="width:100%">
   <label for="senha">Senha (mínimo 6 caracteres)</label><input type="password" id="senha" autocomplete="current-password" minlength="6" required style="width:100%">
-  <p class="aviso" id="erroLogin" role="status"></p>
-  <div class="acoes"><button class="pri" type="submit">Entrar</button><button type="button" data-a="criarConta">Criar conta</button></div></form>`)}
+  <p class="aviso" id="erroLogin" role="status"></p><p class="aviso">Ainda não tem acesso? Peça ao responsável da banda.</p>
+  <div class="acoes"><button class="pri" type="submit">Entrar</button></div></form>`)}
 async function autenticar(criar){
  const f=$('formLogin'),erro=$('erroLogin');if(!f.reportValidity())return;
  erro.textContent='Aguarde…';
